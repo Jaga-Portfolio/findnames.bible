@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bible Scramble Elite</title>
+    <!-- CSS is embedded for a single-file portable experience -->
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --blue: #38bdf8;
+            --green: #22c55e;
+            --red: #ef4444;
+            --gold: #f59e0b;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html,
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            font-family: 'Inter', -apple-system, system-ui, sans-serif;
+            height: 100%;
+            width: 100%;
+            margin: 0;
+            overflow: hidden;
+            touch-action: none;
+            transition: background-color 0.3s ease;
+        }
+
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Mobile specific overrides - "Static" and "No Popup" */
+        @media (max-width: 600px) {
+            body {
+                overflow-y: auto !important;
+                height: auto !important;
+                min-height: 100vh;
+                touch-action: auto !important;
+                display: block;
+                padding-top: 40px;
+            }
+
+            #reveal-banner {
+                /* Extreme mobile shrink - 15% further reduction */
+                width: 45%;
+                padding: 6px 10px;
+                font-size: 0.65rem;
+                top: -100px;
+            }
+
+            #reveal-banner h2 {
+                font-size: 0.85rem !important;
+            }
+
+            .game-wrapper {
+                margin: 0 auto;
+                padding-top: 180px;
+                /* Moved even further down to clear top UI/keyboard */
+                overflow-y: visible;
+            }
+
+            #streak-val {
+                font-size: 0.95rem !important;
+                /* Reduced further towards ~10% less */
+            }
+
+            .streak-header {
+                padding: 4px 8px;
+            }
+
+            .scrambled-text {
+                font-size: 1.8rem !important;
+            }
+        }
+
+        .haptic-pulse {
+            animation: pulse-red 1s infinite;
+        }
+
+        @keyframes pulse-red {
+            0% {
+                background-color: var(--bg);
+            }
+
+            50% {
+                background-color: #2d161a;
+            }
+
+            100% {
+                background-color: var(--bg);
+            }
+        }
+
+        .game-wrapper {
+            width: 100%;
+            max-width: 480px;
+            padding: 15px;
+            z-index: 10;
+        }
+
+        .game-card {
+            background: var(--card);
+            border-radius: 24px;
+            padding: 2rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            position: relative;
+            width: 100%;
+        }
+
+        .scrambled-text {
+            font-size: 2.8rem;
+            font-weight: 800;
+            color: var(--blue);
+            margin: 0.5rem 0;
+            letter-spacing: 0.1em;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            line-height: 1.1;
+            filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.2));
+        }
+
+        @media (max-width: 480px) {
+            .scrambled-text {
+                font-size: 2rem;
+            }
+        }
+
+        #user-input {
+            background: rgba(15, 23, 42, 0.8);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            color: var(--blue);
+            border-radius: 12px;
+            text-align: center;
+            font-weight: 700;
+            padding: 14px;
+            width: 100%;
+            font-size: 1.2rem;
+            outline: none;
+            transition: border-color 0.2s;
+            margin-top: 15px;
+        }
+
+        #user-input:focus {
+            border-color: var(--blue);
+        }
+
+        .btn-action {
+            background: var(--blue);
+            color: var(--bg);
+            font-weight: 800;
+            border: none;
+            border-radius: 12px;
+            padding: 14px;
+            width: 100%;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+            margin-top: 12px;
+        }
+
+        .btn-action:active {
+            transform: scale(0.96);
+            opacity: 0.9;
+        }
+
+        .btn-skip-classic {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: var(--text-dim);
+            font-size: 0.75rem;
+            margin-top: 15px;
+            border-radius: 8px;
+            padding: 8px 15px;
+            cursor: pointer;
+        }
+
+        #overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            text-align: center;
+            transition: opacity 0.4s;
+        }
+
+        .menu-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 250px;
+        }
+
+        #reveal-banner {
+            position: fixed;
+            top: -150px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 5000;
+            /* Ensure it bypasses everything on mobile */
+            padding: 12px 20px;
+            border-radius: 15px;
+            text-align: center;
+            transition: top 0.5s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            min-width: 200px;
+        }
+
+        #reveal-banner.show {
+            top: 20px;
+        }
+
+        .timer-track {
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        #timer-bar {
+            height: 100%;
+            width: 100%;
+            background: var(--blue);
+            transition: width 1s linear, background-color 1s linear;
+        }
+
+        .streak-header {
+            position: fixed;
+            top: 15px;
+            right: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 8px 12px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: right;
+            z-index: 50;
+        }
+
+        .vibrate-green {
+            animation: shake 0.4s;
+            border-color: var(--green) !important;
+            color: var(--green) !important;
+        }
+
+        .vibrate-red {
+            animation: shake 0.4s;
+            border-color: var(--red) !important;
+            color: var(--red) !important;
+        }
+
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            25% {
+                transform: translateX(-6px);
+            }
+
+            75% {
+                transform: translateX(6px);
+            }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* History View */
+        #history-view {
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            z-index: 2000;
+            padding: 25px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .search-bar {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            color: white;
+            padding: 12px 20px;
+            width: 100%;
+            margin-bottom: 20px;
+            outline: none;
+        }
+
+        .search-bar:focus {
+            border-color: var(--blue);
+        }
+
+        #history-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 15px;
+        }
+
+        .history-item {
+            background: var(--card);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 18px;
+        }
+
+        #mistake-log {
+            max-height: 140px;
+            overflow-y: auto;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 12px;
+            padding: 12px;
+            text-align: left;
+            margin-top: 10px;
+        }
+
+        .score-row {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 25px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="overlay">
+        <h1 id="intro-title"
+            style="font-weight: 900; color: var(--blue); margin-bottom: 2rem; font-size: 2.5rem; text-align: center;">
+            BIBLE BOOKS<br>JUMBLED
+        </h1>
+        <div class="menu-stack">
+            <button id="resume-btn" class="btn-action hidden" onclick="startSequence(false)">Resume Session</button>
+            <button class="btn-action" onclick="startSequence(true)">New Game</button>
+            <button class="btn-action"
+                style="background: transparent; color: var(--blue); border: 2px solid var(--blue);"
+                onclick="toggleHistory(true)">View Scores 📖</button>
+        </div>
+        <div id="count-display" class="hidden" style="font-size: 6rem; font-weight: 900; color: var(--blue);">3</div>
+    </div>
+
+    <div id="reveal-banner">
+        <small id="reveal-type"
+            style="text-transform: uppercase; font-size: 0.7rem; font-weight: 800; letter-spacing: 1px;"></small>
+        <h2 id="reveal-word" style="margin: 0; font-weight: 900; font-size: 1.4rem; color: white;"></h2>
+    </div>
+
+    <div class="streak-header" id="streak-header">
+        <div style="font-size: 0.6rem; opacity: 0.7;">STREAK</div>
+        <strong id="streak-val" style="color: var(--blue); font-size: 1.2rem;">0</strong> 🔥
+        <div style="font-size: 0.5rem; opacity: 0.5;">BEST: <span id="best-val">0</span></div>
+    </div>
+
+    <div class="game-wrapper">
+        <!-- Game UI Section -->
+        <div class="game-card" id="game-ui">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <span id="progress-val"
+                    style="font-size: 0.7rem; font-weight: 800; color: var(--text-dim); letter-spacing: 1px;">BOOK 1 /
+                    66</span>
+            </div>
+            <div class="timer-track">
+                <div id="timer-bar"></div>
+            </div>
+
+            <div id="scramble-box" class="scrambled-text">---</div>
+
+            <input type="text" id="user-input" placeholder="TYPE ANSWER..." autocomplete="off" spellcheck="false">
+
+            <button id="skip-btn" class="btn-skip-classic" onclick="handleSkip()">
+                SKIP (<span id="skips-left">3</span> LEFT)
+            </button>
+        </div>
+
+        <!-- Scorecard Section -->
+        <div class="game-card hidden" id="scorecard">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <span style="color: var(--blue); font-weight: 900; font-size: 0.65rem;">findnames.bible</span>
+                <span id="timestamp" style="font-size: 0.55rem; opacity: 0.6;"></span>
+            </div>
+
+            <h2 style="font-weight: 900; color: #fff; margin-bottom: 20px; font-size: 1.6rem;">Bible Scorecard</h2>
+
+            <div class="score-row">
+                <div>
+                    <div style="font-size: 0.6rem; color: var(--blue); opacity: 0.7;">SCORE</div>
+                    <div id="final-score" style="font-size: 2rem; font-weight: 900; color: #fff;">0</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.6rem; color: var(--gold); opacity: 0.7;">BEST STREAK</div>
+                    <div id="final-streak" style="font-size: 2rem; font-weight: 900; color: var(--gold);">0</div>
+                </div>
+            </div>
+
+            <div
+                style="display: flex; justify-content: space-between; font-size: 0.55rem; font-weight: 800; color: var(--text-dim); margin-bottom: 5px; text-transform: uppercase;">
+                <span>Mistakes</span>
+                <span>Corrections</span>
+            </div>
+
+            <div id="mistake-log"></div>
+
+            <button class="btn-action" style="margin-top: 20px;" onclick="resetAndStart()">Restart Session</button>
+            <button class="btn-action"
+                style="background: transparent; color: var(--blue); border: 1px solid var(--blue);"
+                onclick="shareScore()">Share Results 🚀</button>
+            <button class="btn-action" style="background:#22c55e; color:white; border:none;"
+                onclick="saveToHistory()">Save to Journal ✍️</button>
+        </div>
+    </div>
+
+    <!-- History Journal View -->
+    <div id="history-view" class="hidden">
+        <div style="max-width: 1000px; margin: 0 auto; width: 100%;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h3 style="color: var(--blue); font-weight: 900; margin: 0;">STUDY JOURNAL</h3>
+                <button class="btn-skip-classic" style="margin: 0;" onclick="toggleHistory(false)">BACK</button>
+            </div>
+            <input type="text" id="history-search" class="search-bar" placeholder="Search by date or book name..."
+                onkeyup="filterHistory()">
+            <div id="history-list"></div>
+        </div>
+    </div>
+
+    <script>
+        const bibleBooks = ["Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth", "1 Samuel", "2 Samuel", "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra", "Nehemiah", "Esther", "Job", "Psalms", "Proverbs", "Ecclesiastes", "Song of Solomon", "Isaiah", "Jeremiah", "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos", "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai", "Zechariah", "Malachi", "Matthew", "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians", "2 Corinthians", "Galatians", "Ephesians", "Philippians", "Colossians", "1 Thessalonians", "2 Thessalonians", "1 Timothy", "2 Timothy", "Titus", "Philemon", "Hebrews", "James", "1 Peter", "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation"];
+
+        let state = { currentIdx: 0, score: 0, streak: 0, best: 0, skips: 3, mistakes: [], active: false, shuffled: [] };
+        let timer, timeLeft = 15;
+        let db;
+        let allLogs = [];
+
+        // IndexedDB Setup
+        const dbRequest = indexedDB.open("BibleStudyJournal", 1);
+        dbRequest.onupgradeneeded = (e) => {
+            e.target.result.createObjectStore("logs", { keyPath: "id", autoIncrement: true });
+        };
+        dbRequest.onsuccess = (e) => { db = e.target.result; };
+
+        function saveState() { localStorage.setItem('bibleGame_vFinal', JSON.stringify(state)); }
+
+        function loadState() {
+            const saved = localStorage.getItem('bibleGame_vFinal');
+            if (saved) {
+                const loaded = JSON.parse(saved);
+                state = { ...state, ...loaded };
+                document.getElementById('best-val').innerText = state.best;
+                if (state.currentIdx > 0 && state.currentIdx < 66) document.getElementById('resume-btn').classList.remove('hidden');
+            }
+        }
+
+        function startSequence(isNew) {
+            if (isNew) {
+                state.currentIdx = 0; state.score = 0; state.skips = 3; state.streak = 0; state.mistakes = [];
+                state.shuffled = [...bibleBooks].sort(() => Math.random() - 0.5);
+            }
+            document.querySelectorAll('.menu-stack .btn-action').forEach(b => b.classList.add('hidden'));
+            document.getElementById('intro-title').classList.add('hidden');
+            const countEl = document.getElementById('count-display');
+            countEl.classList.remove('hidden');
+            let c = 3;
+            const ci = setInterval(() => {
+                c--;
+                if (c > 0) countEl.innerText = c;
+                else if (c === 0) countEl.innerText = "GO!";
+                else {
+                    clearInterval(ci);
+                    document.getElementById('overlay').style.opacity = '0';
+                    setTimeout(() => {
+                        document.getElementById('overlay').classList.add('hidden');
+                        loadBook();
+                    }, 400);
+                }
+            }, 1000);
+        }
+
+        function getScramble(word) {
+            let s = word.toUpperCase().replace(/\s/g, '').split('');
+            if (s.length <= 1) return s.join('');
+            let res;
+            let attempts = 0;
+            do {
+                res = s.sort(() => Math.random() - 0.5).join('');
+                attempts++;
+            } while ((res === word.toUpperCase() || res === word || res[0] === word[0].toUpperCase()) && attempts < 50);
+            return res;
+        }
+
+        function loadBook() {
+            if (state.currentIdx >= 66) return showScore();
+            state.active = true; timeLeft = 15;
+            const input = document.getElementById('user-input');
+            input.value = "";
+            input.className = ""; // Reset vibration classes
+            input.focus();
+
+            document.getElementById('progress-val').innerText = `BOOK ${state.currentIdx + 1} / 66`;
+            document.getElementById('skips-left').innerText = state.skips;
+            document.getElementById('streak-val').innerText = state.streak;
+            const scrambleBox = document.getElementById('scramble-box');
+            scrambleBox.innerText = getScramble(state.shuffled[state.currentIdx]);
+
+            document.getElementById('skip-btn').disabled = (state.skips <= 0);
+            updateTimerUI();
+            startTimer();
+            saveState();
+        }
+
+        function startTimer() {
+            clearInterval(timer);
+            timer = setInterval(() => {
+                timeLeft--;
+                updateTimerUI();
+                if (timeLeft <= 5 && timeLeft > 0) document.body.classList.add('haptic-pulse');
+                else document.body.classList.remove('haptic-pulse');
+
+                if (timeLeft <= 0) { clearInterval(timer); handleFail(); }
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            const bar = document.getElementById('timer-bar');
+            bar.style.width = (timeLeft / 15) * 100 + "%";
+            if (timeLeft > 10) bar.style.backgroundColor = "var(--blue)";
+            else if (timeLeft > 5) bar.style.backgroundColor = "var(--gold)";
+            else bar.style.backgroundColor = "var(--red)";
+        }
+
+        document.getElementById('user-input').addEventListener('input', (e) => {
+            if (!state.active) return;
+            const currentBook = state.shuffled[state.currentIdx].toLowerCase();
+            const typed = e.target.value.toLowerCase().trim();
+            if (typed === currentBook) {
+                state.active = false; clearInterval(timer); handleSuccess();
+            }
+        });
+
+        function handleSuccess() {
+            state.score++; state.streak++;
+            if (state.streak > state.best) state.best = state.streak;
+            document.getElementById('user-input').classList.add('vibrate-green');
+            setTimeout(() => { state.currentIdx++; loadBook(); }, 800);
+        }
+
+        function handleSkip() {
+            if (state.skips > 0 && state.active) {
+                state.skips--; state.active = false; clearInterval(timer);
+                showBanner("SKIPPED", state.shuffled[state.currentIdx], "var(--blue)");
+                setTimeout(() => { state.currentIdx++; loadBook(); }, 2500);
+            }
+        }
+
+        function handleFail() {
+            state.active = false;
+            document.body.classList.remove('haptic-pulse');
+            state.mistakes.push({
+                correct: state.shuffled[state.currentIdx],
+                typed: document.getElementById('user-input').value || "None"
+            });
+            state.streak = 0;
+            document.getElementById('user-input').classList.add('vibrate-red');
+            showBanner("TIMEOUT", state.shuffled[state.currentIdx], "var(--red)");
+            setTimeout(() => { state.currentIdx++; loadBook(); }, 3500);
+        }
+
+        function showBanner(type, word, color) {
+            const b = document.getElementById('reveal-banner');
+            document.getElementById('reveal-type').innerText = type;
+            document.getElementById('reveal-word').innerText = word.toUpperCase();
+            b.style.background = color;
+            b.classList.add('show');
+            setTimeout(() => b.classList.remove('show'), 3000);
+        }
+
+        function showScore() {
+            document.getElementById('game-ui').classList.add('hidden');
+            document.getElementById('streak-header').classList.add('hidden');
+            document.getElementById('scorecard').classList.remove('hidden');
+            document.getElementById('final-score').innerText = state.score;
+            document.getElementById('final-streak').innerText = state.best;
+
+            const now = new Date();
+            document.getElementById('timestamp').innerText = now.toLocaleDateString() + " " + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            const log = document.getElementById('mistake-log');
+            log.innerHTML = state.mistakes.map(m => `
+                <div style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between;">
+                    <span style="color:var(--red)"><s>${m.typed}</s></span>
+                    <span style="color:var(--green); font-weight:700;">${m.correct}</span>
+                </div>
+            `).join('') || "<div style='text-align:center; padding:10px;'>Perfect Session! ✝️</div>";
+
+            localStorage.removeItem('bibleGame_vFinal');
+        }
+
+        function saveToHistory() {
+            if (!db) return alert("Database not ready.");
+            const entry = {
+                date: document.getElementById('timestamp').innerText,
+                score: state.score,
+                streak: state.best,
+                mistakes: state.mistakes.map(m => m.correct).join(", ")
+            };
+            const tx = db.transaction(["logs"], "readwrite");
+            tx.objectStore("logs").add(entry);
+            tx.oncomplete = () => alert("Saved successfully to Journal! 📖");
+        }
+
+        function shareScore() {
+            const text = `I just achieved a ${state.best} streak in Bible Scramble Elite! 🔥 Can you beat my score? 📖✨`;
+            if (navigator.share) {
+                navigator.share({ title: 'Bible Scramble Elite', text: text, url: window.location.href });
+            } else {
+                navigator.clipboard.writeText(text);
+                alert("Score copied to clipboard! Share it with your friends.");
+            }
+        }
+
+        function redoHistory() {
+            const list = document.getElementById('history-list');
+            list.innerHTML = "";
+            const tx = db.transaction("logs", "readonly");
+            tx.objectStore("logs").getAll().onsuccess = (e) => {
+                allLogs = e.target.result.reverse();
+                displayLogs(allLogs);
+            };
+        }
+
+        function displayLogs(logs) {
+            const list = document.getElementById('history-list');
+            list.innerHTML = logs.length === 0 ? "<p style='text-align:center; width:100%; opacity:0.5;'>No records found.</p>" : "";
+            logs.forEach(log => {
+                list.innerHTML += `
+                    <div class="history-item">
+                        <div style="color:var(--blue); font-weight:800; font-size: 0.85rem; margin-bottom:8px;">${log.date}</div>
+                        <div style="display:flex; gap: 15px;">
+                            <span style="font-size:0.8rem;">Score: <b>${log.score}</b></span>
+                            <span style="font-size:0.8rem;">Streak: <b>${log.streak}</b></span>
+                        </div>
+                        <div style="font-size:0.7rem; opacity:0.7; margin-top:10px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
+                            Focus: ${log.mistakes || "Perfect Score!"}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function filterHistory() {
+            const term = document.getElementById('history-search').value.toLowerCase();
+            const filtered = allLogs.filter(log =>
+                log.date.toLowerCase().includes(term) ||
+                (log.mistakes && log.mistakes.toLowerCase().includes(term))
+            );
+            displayLogs(filtered);
+        }
+
+        function toggleHistory(show) {
+            const view = document.getElementById('history-view');
+            if (show) {
+                view.classList.remove('hidden');
+                redoHistory();
+            } else {
+                view.classList.add('hidden');
+            }
+        }
+
+        function resetAndStart() { location.reload(); }
+
+        window.onload = loadState;
+    </script>
+</body>
+
+</html>
